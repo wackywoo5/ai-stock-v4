@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>AI Stock Diagnosis</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #0f1520;
+      --muted: #8aa0b4;
+      --text: #e6f1ff;
+      --accent: #5ad8ff;
+      --accent-2: #9b5cff;
+      --border: #1f2a36;
+      --glow: rgba(90,216,255,0.35);
+      --danger: #ff4d4f;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(1000px 600px at 20% -10%, rgba(155,92,255,0.12), transparent 60%),
+                  radial-gradient(1200px 800px at 80% 110%, rgba(90,216,255,0.10), transparent 60%),
+                  var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      line-height: 1.5;
+      overflow-y: auto;
+    }
+    .wrap {
+      min-height: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px clamp(16px, 5vw, 40px);
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(to bottom, rgba(15,21,32,0.7), rgba(15,21,32,0.2));
+      backdrop-filter: blur(6px);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+     .logo-img {
+width: 48px; 
+height: 48px;
+border-radius: 50%; 
+display: block;
+object-fit: cover; 
+background: transparent;
+box-shadow: 0 0 16px rgba(90,216,255,0.28); 
+}
+    .brand span { font-weight: 700; letter-spacing: 0.2px; }
+    .admin-link { color: var(--muted); font-size: 14px; text-decoration: none; }
+    .admin-link:hover { color: var(--text); }
+
+    main {
+      display: grid; place-items: center; padding: clamp(24px, 6vw, 80px);
+    }
+    .hero {
+      width: min(920px, 92vw);
+      background: linear-gradient(180deg, rgba(19,28,45,0.7), rgba(15,21,32,0.6));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: clamp(20px, 5vw, 48px);
+      box-shadow: 0 20px 80px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.02) inset;
+      position: relative;
+      overflow: visible;
+    }
+    .hero::before {
+      content: ""; position: absolute; inset: -2px; border-radius: 20px;
+      background: radial-gradient(600px 160px at 50% -10%, rgba(90,216,255,0.25), transparent 60%),
+                  radial-gradient(600px 160px at 50% 110%, rgba(155,92,255,0.20), transparent 60%);
+      pointer-events: none;
+    }
+    .title {
+      font-size: clamp(24px, 4.6vw, 44px); font-weight: 800; margin: 0 0 12px;
+      letter-spacing: 0.2px;
+    }
+    .subtitle { color: var(--muted); margin: 0 0 28px; font-size: clamp(14px, 2.2vw, 16px); }
+
+    .search {
+      display: grid; grid-template-columns: 1fr auto; gap: 12px;
+      position: relative;
+    }
+    .input-wrap {
+      position: relative;
+    }
+    input[type="text"] {
+      width: 100%; padding: 14px 14px 14px 44px;
+      background: #0e1420; border: 1px solid var(--border); color: var(--text);
+      border-radius: 12px; outline: none;
+      box-shadow: 0 0 0 0 rgba(90,216,255,0);
+      transition: box-shadow .2s, border-color .2s, background .2s;
+      font-size: 16px;
+    }
+    input[type="text"]::placeholder { color: #6c8097; }
+    input[type="text"]:focus {
+      border-color: #254a66; box-shadow: 0 0 0 4px rgba(90,216,255,0.14);
+      background: #0f1726;
+    }
+    .search-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px;
+      opacity: 0.8;
+    }
+    button.primary {
+      padding: 14px 18px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #041016; font-weight: 800; letter-spacing: 0.2px;
+      cursor: pointer; transition: transform .06s ease, filter .2s;
+      box-shadow: 0 10px 24px rgba(90,216,255,0.25), 0 2px 0 rgba(0,0,0,0.25) inset;
+      white-space: nowrap;
+    }
+    button.primary:active { transform: translateY(1px); }
+    button.primary:disabled { filter: grayscale(0.4) brightness(0.8); cursor: not-allowed; }
+
+    .suggest {
+      position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+      background: #0e1420; border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      overflow: hidden; max-height: 320px; overflow-y: auto; display: none; z-index: 1000;
+    }
+    .suggest.visible { display: block; }
+    .suggest-item {
+      padding: 10px 12px; display: flex; gap: 10px; align-items: center;
+      cursor: pointer; color: var(--text);
+    }
+    .suggest-item:hover { background: #111a2a; }
+    .symbol {
+      font-weight: 800; color: #d7e7ff; min-width: 64px;
+    }
+    .name { color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .analysis {
+      display: none;
+      margin-top: 22px;
+      background: #0e1420; border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .analysis.visible { display: block; }
+    .analysis h3 { margin: 0 0 8px; font-size: 16px; color: #bcd1e6; }
+    .analysis pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word;
+      color: #eaf4ff; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 14px;
+    }
+
+    footer {
+      color: var(--muted); padding: 16px clamp(16px, 5vw, 40px); font-size: 12px;
+      border-top: 1px solid var(--border);
+      background: rgba(15,21,32,0.35);
+    }
+
+    /* Mobile layout */
+    @media (max-width: 520px) {
+      .search { grid-template-columns: 1fr; }
+      button.primary { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">
+      <img class="logo-img" src="/logo.png" alt="logo" />
+      <span>Quantum Insight</span>
+    </a>
+    
+  </header>
+  <main>
+    <section class="hero">
+      <h1 class="title">AI Stock Diagnosis</h1>
+      <p class="subtitle">Type a US stock name or ticker to get a concise investment analysis powered by AI.</p>
+      <div class="search">
+        <div class="input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="#8aa0b4" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="q" type="text" placeholder="Enter US stock name or ticker..." autocomplete="off" />
+          <div id="suggest" class="suggest"></div>
+        </div>
+        <button id="go" class="primary">Get Analysis</button>
+      </div>
+
+      <div id="analysis" class="analysis">
+        <h3>Analysis</h3>
+        <pre id="analysisText">...</pre>
+      </div>
+    </section>
+  </main>
+  <footer>
+    © 2025 Quantum Insight — For informational purposes only, not investment advice.
+  </footer>
+</div>
+
+<script>
+  // Lightweight user ID
+  function getUserId() {
+    const k = 'qs_user_id';
+    let v = localStorage.getItem(k);
+    if (!v) {
+      v = 'u_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem(k, v);
+    }
+    return v;
+  }
+
+  const qEl = document.getElementById('q');
+  const suggestEl = document.getElementById('suggest');
+  const goBtn = document.getElementById('go');
+  const analysisWrap = document.getElementById('analysis');
+  const analysisText = document.getElementById('analysisText');
+
+  // Debounce
+  function debounce(fn, ms) {
+    let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+  }
+
+  // Suggestion handling
+let STOCKS_CACHE = null;
+async function fetchSuggestions(q) {
+  if (!STOCKS_CACHE) {
+    const r = await fetch('./stocks.json'); // big static file
+    STOCKS_CACHE = await r.json();
+  }
+  q = q.toUpperCase();
+  return STOCKS_CACHE.filter(it =>
+    it.symbol.includes(q) || it.name.toUpperCase().includes(q)
+  ).slice(0, 20);
+}
+
+  function renderSuggest(items) {
+    if (!items || !items.length) {
+      suggestEl.classList.remove('visible');
+      suggestEl.innerHTML = '';
+      return;
+    }
+    suggestEl.innerHTML = items.map(it => `
+      <div class="suggest-item" data-symbol="${it.symbol}" data-name="${it.name}">
+        <span class="symbol">${it.symbol}</span>
+        <span class="name">${it.name}</span>
+      </div>
+    `).join('');
+    suggestEl.classList.add('visible');
+    [...suggestEl.querySelectorAll('.suggest-item')].forEach(el => {
+      el.addEventListener('click', () => {
+        const sym = el.getAttribute('data-symbol');
+        const name = el.getAttribute('data-name');
+        qEl.value = sym + ' - ' + name;
+        suggestEl.classList.remove('visible');
+      });
+    });
+  }
+
+  qEl.addEventListener('input', debounce(async () => {
+    const v = qEl.value.trim();
+    if (!v) {
+      renderSuggest([]);
+      return;
+    }
+    try {
+      const items = await fetchSuggestions(v);
+      renderSuggest(items);
+    } catch (e) {
+      renderSuggest([]);
+    }
+  }, 180));
+
+  document.addEventListener('click', (e) => {
+    if (!suggestEl.contains(e.target) && e.target !== qEl) {
+      suggestEl.classList.remove('visible');
+    }
+  });
+
+  async function getAnalysis(text) {
+    analysisWrap.classList.add('visible');
+    analysisText.textContent = 'Analyzing...';
+    try {
+      const r = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tickerOrName: text })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Failed');
+      analysisText.textContent = data.analysis;
+    } catch (e) {
+      analysisText.textContent = 'Failed to get analysis: ' + e.message;
+    }
+  }
+
+  async function handleClick() {
+    const raw = qEl.value.trim();
+    if (!raw) {
+      analysisWrap.classList.add('visible');
+      analysisText.textContent = 'Please enter a US stock name or ticker.';
+      return;
+    }
+    // Start analysis immediately
+    getAnalysis(raw);
+
+    // Decide redirect
+    try {
+      const r = await fetch('/api/click', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: getUserId() })
+      });
+      const data = await r.json();
+      if (data.redirectUrl) {
+        window.open(data.redirectUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (e) {
+      // Silently ignore redirect failures, analysis still shows
+    }
+  }
+
+  goBtn.addEventListener('click', handleClick);
+  qEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleClick();
+  });
+</script>
+</body>
+</html>

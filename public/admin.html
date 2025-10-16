@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Admin Panel — Quantum Insight</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #0f1520;
+      --muted: #8aa0b4;
+      --text: #e6f1ff;
+      --accent: #5ad8ff;
+      --accent-2: #9b5cff;
+      --border: #1f2a36;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(19,28,45,0.7), rgba(15,21,32,0.4));
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; gap: 10px; align-items: center; color: var(--text); text-decoration: none; }
+    .logo-img {
+width: 36px; 
+height: 36px;
+border-radius: 50%; 
+display: block;
+object-fit: cover; 
+background: transparent;
+box-shadow: 0 0 16px rgba(90,216,255,0.28); 
+}
+    main { padding: 20px; display: grid; gap: 20px; max-width: 980px; margin: 0 auto; }
+
+    .card {
+      background: #0e1420; border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    h2 { margin: 0 0 12px; font-size: 20px; }
+    label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f1726; color: var(--text); outline: none;
+    }
+    input:focus, select:focus { border-color: #254a66; box-shadow: 0 0 0 3px rgba(90,216,255,0.15); }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 700px) { .row { grid-template-columns: 1fr; } }
+
+    button {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #041016; font-weight: 800; border: none; border-radius: 10px; padding: 10px 14px;
+      cursor: pointer;
+    }
+    .danger {
+      background: linear-gradient(135deg, #ff7a7a, #ff4d4f); color: #140404;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    .login { max-width: 420px; margin: 40px auto; }
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">
+    <img class="logo-img" src="/logo.png" alt="logo" />
+    <span>Quantum Insight Admin</span>
+  </a>
+  <div id="authActions"></div>
+</header>
+<main>
+  <section id="loginSection" class="card login" style="display:none;">
+    <h2>Admin Login</h2>
+    <label>Password</label>
+    <input id="loginPassword" type="password" placeholder="Enter admin password" />
+    <div style="height:10px;"></div>
+    <button id="loginBtn">Login</button>
+    <div class="muted" style="margin-top:10px;">Default password: admin123 (please change after login)</div>
+  </section>
+
+  <section id="settingsSection" style="display:none;">
+    <div class="card">
+      <h2>Redirect Settings</h2>
+      <div class="row">
+        <div>
+          <label>Link Type</label>
+          <select id="linkType">
+            <option value="whatsapp">WhatsApp</option>
+            <option value="line">Line</option>
+            <option value="kakao">Kakao</option>
+          </select>
+        </div>
+        <div>
+          <label>Old Link (used on first click, and within 24h)</label>
+          <input id="oldLink" type="text" placeholder="https://..." />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <div>
+          <label>24h Rotation Enabled</label>
+          <select id="rotate">
+            <option value="0">Off</option>
+            <option value="1">On</option>
+          </select>
+        </div>
+        <div>
+          <label>New Link (used when >24h and rotation is On)</label>
+          <input id="newLink" type="text" placeholder="https://..." />
+        </div>
+      </div>
+      <div style="height:12px;"></div>
+      <button id="saveSettings">Save Settings</button>
+    </div>
+
+    <div class="card">
+      <h2>OpenAI API Key</h2>
+      <label>Key (starts with sk-)</label>
+      <input id="apiKey" type="password" placeholder="sk-..." />
+      <div style="height:12px;"></div>
+      <button id="saveKey">Save API Key</button>
+      <div id="apiStatus" class="muted" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>Change Admin Password</h2>
+      <div class="row">
+        <div>
+          <label>Current Password</label>
+          <input id="curPass" type="password" />
+        </div>
+        <div>
+          <label>New Password (>= 8 chars)</label>
+          <input id="newPass" type="password" />
+        </div>
+      </div>
+      <div style="height:12px;"></div>
+      <button id="changePass">Change Password</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  async function api(path, opts={}) {
+    const r = await fetch(path, Object.assign({ credentials: 'include' }, opts));
+    if (r.status === 401) {
+      showLogin();
+      throw new Error('Unauthorized');
+    }
+    return r;
+  }
+
+  function showLogin() {
+    document.getElementById('loginSection').style.display = 'block';
+    document.getElementById('settingsSection').style.display = 'none';
+    document.getElementById('authActions').innerHTML = '';
+  }
+  function showSettings() {
+    document.getElementById('loginSection').style.display = 'none';
+    document.getElementById('settingsSection').style.display = 'block';
+    document.getElementById('authActions').innerHTML = '<button id="logoutBtn" class="danger">Logout</button>';
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await api('/api/admin/logout', { method: 'POST' });
+      showLogin();
+    });
+  }
+
+  async function init() {
+    try {
+      const r = await api('/api/admin/settings');
+      if (r.ok) {
+        const data = await r.json();
+        showSettings();
+        document.getElementById('linkType').value = data.linkType;
+        document.getElementById('oldLink').value = data.oldLink || '';
+        document.getElementById('newLink').value = data.newLink || '';
+        document.getElementById('rotate').value = data.rotate24hEnabled ? '1' : '0';
+        document.getElementById('apiStatus').textContent = data.hasApiKey ? 'API key is set.' : 'API key not set.';
+      } else {
+        showLogin();
+      }
+    } catch {
+      showLogin();
+    }
+  }
+
+  document.getElementById('loginBtn')?.addEventListener('click', async () => {
+    const password = document.getElementById('loginPassword').value.trim();
+    const r = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ password }),
+      credentials: 'include'
+    });
+    if (r.ok) {
+      await init();
+    } else {
+      alert('Login failed');
+    }
+  });
+
+  document.getElementById('saveSettings')?.addEventListener('click', async () => {
+    const linkType = document.getElementById('linkType').value;
+    const oldLink = document.getElementById('oldLink').value.trim();
+    const newLink = document.getElementById('newLink').value.trim();
+    const rotate24hEnabled = document.getElementById('rotate').value === '1';
+    const r = await api('/api/admin/settings', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ linkType, oldLink, newLink, rotate24hEnabled })
+    });
+    if (r.ok) {
+      alert('Saved');
+    } else {
+      alert('Failed to save');
+    }
+  });
+
+  document.getElementById('saveKey')?.addEventListener('click', async () => {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const r = await api('/api/admin/openai-key', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ apiKey })
+    });
+    if (r.ok) {
+      document.getElementById('apiStatus').textContent = 'API key is set.';
+      document.getElementById('apiKey').value = '';
+      alert('API key saved');
+    } else {
+      const d = await r.json().catch(()=>({}));
+      alert('Failed: ' + (d.error || r.status));
+    }
+  });
+
+  document.getElementById('changePass')?.addEventListener('click', async () => {
+    const currentPassword = document.getElementById('curPass').value;
+    const newPassword = document.getElementById('newPass').value;
+    const r = await api('/api/admin/change-password', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    if (r.ok) {
+      alert('Password changed');
+      document.getElementById('curPass').value = '';
+      document.getElementById('newPass').value = '';
+    } else {
+      const d = await r.json().catch(()=>({}));
+      alert('Failed: ' + (d.error || r.status));
+    }
+  });
+
+  init();
+</script>
+</body>
+</html>
